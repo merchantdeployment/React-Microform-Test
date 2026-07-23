@@ -1,0 +1,13 @@
+{
+  "name": "react-microform-test",
+  "private": true,
+  "description": "CyberSource Microform v2 demo for web and Expo (WebView)",
+  "scripts": {
+    "server": "node server/index.js",
+    "start": "node server/index.js",
+    "mobile": "npm --prefix mobile start",
+    "mobile:ios": "npm --prefix mobile run ios",
+    "mobile:android": "npm --prefix mobile run android",
+    "mobile:web": "npm --prefix mobile run web"
+  }
+}

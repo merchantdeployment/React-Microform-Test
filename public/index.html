@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>React Microform Test</title>
+  <style>
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+      background: #f6f7f9;
+      color: #1a1d21;
+      line-height: 1.5;
+    }
+    main { max-width: 640px; margin: 0 auto; padding: 2rem 1.25rem; }
+    h1 { font-size: 1.35rem; margin: 0 0 0.5rem; }
+    p { color: #5c6570; }
+    a {
+      display: inline-block;
+      margin: 0.35rem 0.5rem 0.35rem 0;
+      padding: 0.55rem 0.9rem;
+      background: #0b5fff;
+      color: #fff;
+      text-decoration: none;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 0.95rem;
+    }
+    a.secondary { background: #334155; }
+    code { font-size: 0.9em; }
+    ul { color: #5c6570; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>React Microform Test</h1>
+    <p>
+      Learning demo for CyberSource Microform Integration v2 on web and in a
+      React Native (Expo) WebView. Configure your own sandbox merchant ID in
+      <code>.env</code>.
+    </p>
+    <p>
+      <a href="/microform.html">Open web checkout</a>
+      <a class="secondary" href="/api/health">API health</a>
+    </p>
+    <ul>
+      <li>Web: same origin Microform page</li>
+      <li>Mobile: Expo app loads <code>/microform.html?embedded=1</code> in a WebView</li>
+      <li>PAN/CVV never touch React Native or this Node process</li>
+    </ul>
+  </main>
+</body>
+</html>

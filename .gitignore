@@ -1,0 +1,16 @@
+node_modules/
+.expo/
+dist/
+web-build/
+.env
+.env.local
+*.log
+.DS_Store
+mobile/.expo/
+mobile/node_modules/
+server/node_modules/
+npm-debug.log*
+.claude/
+certs/**
+!certs/README.md
+*.p12

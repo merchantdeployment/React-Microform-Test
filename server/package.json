@@ -1,0 +1,14 @@
+{
+  "name": "react-microform-test-server",
+  "private": true,
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "node-forge": "^1.4.0"
+  }
+}

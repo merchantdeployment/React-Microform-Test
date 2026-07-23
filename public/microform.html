@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no"
+  />
+  <title>Microform demo</title>
+  <style>
+    :root {
+      --bg: #f6f7f9;
+      --card: #ffffff;
+      --text: #1a1d21;
+      --muted: #5c6570;
+      --line: #d8dde3;
+      --accent: #0b5fff;
+      --ok: #0a7a3e;
+      --err: #b42318;
+      --field-bg: #fafbfc;
+      --field-h: 42px;
+      --field-pad-x: 0.75rem;
+      --field-radius: 8px;
+      --field-font: 16px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+    body.embedded { background: transparent; }
+    main {
+      max-width: 420px;
+      margin: 0 auto;
+      padding: 1.25rem;
+    }
+    body.embedded main { padding: 0.75rem; }
+    h1 {
+      font-size: 1.15rem;
+      font-weight: 600;
+      margin: 0 0 0.35rem;
+    }
+    .muted { color: var(--muted); font-size: 0.9rem; margin: 0 0 1rem; }
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 1rem;
+    }
+    label {
+      display: block;
+      font-size: 0.8rem;
+      font-weight: 600;
+      margin: 0.75rem 0 0.35rem;
+    }
+    label:first-child { margin-top: 0; }
+    .field.iframe {
+      /* Microform mounts iframe here — keep height in line with native inputs */
+      height: var(--field-h);
+      border: 1px solid var(--line);
+      border-radius: var(--field-radius);
+      background: var(--field-bg);
+      padding: 0 var(--field-pad-x);
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+    }
+    .field.iframe iframe {
+      width: 100% !important;
+      height: 38px !important;
+      min-height: 0 !important;
+      border: 0 !important;
+    }
+    input[type="text"],
+    input[type="number"],
+    select {
+      width: 100%;
+      height: var(--field-h);
+      border: 1px solid var(--line);
+      border-radius: var(--field-radius);
+      background: var(--field-bg);
+      padding: 0 var(--field-pad-x);
+      font: inherit;
+      font-size: var(--field-font);
+      line-height: 1.25;
+      color: var(--text);
+    }
+    .row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.75rem;
+    }
+    button {
+      width: 100%;
+      margin-top: 1rem;
+      border: 0;
+      border-radius: 8px;
+      background: var(--accent);
+      color: #fff;
+      font: inherit;
+      font-weight: 600;
+      padding: 0.75rem 1rem;
+      cursor: pointer;
+    }
+    button:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+    button.secondary {
+      background: #334155;
+      margin-top: 0.5rem;
+    }
+    #status {
+      margin-top: 0.85rem;
+      font-size: 0.88rem;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    #status.ok { color: var(--ok); }
+    #status.err { color: var(--err); }
+    #status.info { color: var(--muted); }
+    pre {
+      margin: 0.75rem 0 0;
+      padding: 0.75rem;
+      background: #0f172a;
+      color: #e2e8f0;
+      border-radius: 8px;
+      font-size: 0.72rem;
+      overflow: auto;
+      max-height: 220px;
+    }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1 id="title">Card payment</h1>
+    <p class="muted" id="subtitle">
+      CyberSource Microform (sandbox). PAN and CVV stay in CyberSource iframes.
+    </p>
+
+    <div class="panel">
+      <label for="amount">Amount (USD)</label>
+      <input id="amount" type="text" value="1.00" inputmode="decimal" />
+
+      <label>Card number</label>
+      <div id="number-container" class="field iframe"></div>
+
+      <div class="row">
+        <div>
+          <label for="expMonth">Exp. month</label>
+          <select id="expMonth"></select>
+        </div>
+        <div>
+          <label for="expYear">Exp. year</label>
+          <select id="expYear"></select>
+        </div>
+      </div>
+
+      <label>Security code</label>
+      <div id="securityCode-container" class="field iframe"></div>
+
+      <button type="button" id="btn-pay" disabled>Pay</button>
+      <button type="button" id="btn-token-only" class="secondary" disabled>
+        Tokenize only
+      </button>
+      <div id="status" class="info">Loading Microform…</div>
+      <pre id="out" class="hidden"></pre>
+    </div>
+  </main>
+
+  <script>
+    // --- Embedded (Expo WebView) vs standalone web ---
+    const params = new URLSearchParams(window.location.search);
+    const embedded = params.get('embedded') === '1';
+    if (embedded) {
+      document.body.classList.add('embedded');
+      document.getElementById('title').textContent = 'Card details';
+      document.getElementById('subtitle').textContent =
+        'Hosted in a native WebView. Same Microform fields as web.';
+    }
+
+    const statusEl = document.getElementById('status');
+    const outEl = document.getElementById('out');
+    const btnPay = document.getElementById('btn-pay');
+    const btnToken = document.getElementById('btn-token-only');
+    const amountEl = document.getElementById('amount');
+    const expMonthEl = document.getElementById('expMonth');
+    const expYearEl = document.getElementById('expYear');
+
+    let microform = null;
+
+    // --- UI / native bridge helpers ---
+    function setStatus(msg, kind) {
+      statusEl.textContent = msg;
+      statusEl.className = kind || 'info';
+    }
+
+    function showJson(obj) {
+      outEl.classList.remove('hidden');
+      outEl.textContent = typeof obj === 'string' ? obj : JSON.stringify(obj, null, 2);
+    }
+
+    function postToNative(payload) {
+      const msg = JSON.stringify(payload);
+      if (window.ReactNativeWebView && window.ReactNativeWebView.postMessage) {
+        window.ReactNativeWebView.postMessage(msg);
+      }
+    }
+
+    function fillExpiry() {
+      for (let m = 1; m <= 12; m++) {
+        const v = String(m).padStart(2, '0');
+        const opt = document.createElement('option');
+        opt.value = v;
+        opt.textContent = v;
+        expMonthEl.appendChild(opt);
+      }
+      const yNow = new Date().getFullYear();
+      for (let y = yNow; y <= yNow + 12; y++) {
+        const opt = document.createElement('option');
+        opt.value = String(y);
+        opt.textContent = String(y);
+        expYearEl.appendChild(opt);
+      }
+      expMonthEl.value = '12';
+      expYearEl.value = String(yNow + 3);
+    }
+
+    function loadScript(src, integrity) {
+      return new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.src = src;
+        if (integrity) {
+          s.integrity = integrity;
+          s.crossOrigin = 'anonymous';
+        }
+        s.onload = () => resolve();
+        s.onerror = () => reject(new Error('Failed to load Microform library'));
+        document.head.appendChild(s);
+      });
+    }
+
+    // PAN/CVV never leave CyberSource iframes; this returns a transient token JWT.
+    function createToken() {
+      return new Promise((resolve, reject) => {
+        if (!microform) {
+          reject(new Error('Microform not ready'));
+          return;
+        }
+        microform.createToken(
+          {
+            expirationMonth: expMonthEl.value,
+            expirationYear: expYearEl.value,
+          },
+          (err, token) => {
+            if (err) reject(err);
+            else resolve(token);
+          }
+        );
+      });
+    }
+
+    // --- Microform bootstrap: capture context → Flex → fields ---
+    async function init() {
+      fillExpiry();
+      try {
+        const res = await fetch('/api/capture-context', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ targetOrigin: window.location.origin }),
+        });
+        const out = await res.json();
+        if (!out.ok || !out.captureContext) {
+          throw new Error(
+            (out.error && (out.error.message || JSON.stringify(out.error))) ||
+              'Capture context failed'
+          );
+        }
+        if (!out.clientLibrary) {
+          throw new Error(
+            'Capture context JWT missing clientLibrary. Check Microform v2 response shape.'
+          );
+        }
+
+        await loadScript(out.clientLibrary, out.clientLibraryIntegrity);
+
+        if (typeof Flex !== 'function') {
+          throw new Error('Flex constructor not available after script load');
+        }
+
+        const flex = new Flex(out.captureContext);
+        microform = flex.microform('card', {
+          styles: {
+            input: {
+              'font-size': '16px',
+              'line-height': '20px',
+              'font-family':
+                '-apple-system, BlinkMacSystemFont, Segoe UI, Helvetica, Arial, sans-serif',
+              color: '#1a1d21',
+              padding: '0',
+              height: '20px',
+            },
+            ':focus': { color: '#1a1d21' },
+            valid: { color: '#1a1d21' },
+            invalid: { color: '#b42318' },
+            '::placeholder': { color: '#5c6570' },
+          },
+        });
+
+        const number = microform.createField('number', { placeholder: 'Card number' });
+        const securityCode = microform.createField('securityCode', {
+          placeholder: 'CVV',
+        });
+        number.load('#number-container');
+        securityCode.load('#securityCode-container');
+
+        btnPay.disabled = false;
+        btnToken.disabled = false;
+        setStatus('Microform ready. Use sandbox test cards.', 'ok');
+        postToNative({ type: 'ready' });
+      } catch (err) {
+        const msg = err && err.message ? err.message : String(err);
+        setStatus(msg, 'err');
+        showJson(err);
+        postToNative({ type: 'error', message: msg });
+      }
+    }
+
+    // --- Tokenize only (no charge) ---
+    btnToken.addEventListener('click', async () => {
+      btnToken.disabled = true;
+      btnPay.disabled = true;
+      setStatus('Creating transient token…', 'info');
+      try {
+        const token = await createToken();
+        setStatus('Transient token created (not charged).', 'ok');
+        showJson({ transientTokenPreview: String(token).slice(0, 48) + '…' });
+        postToNative({ type: 'token', transientToken: token });
+      } catch (err) {
+        const msg =
+          (err && (err.message || err.reason || err.details)) || String(err);
+        setStatus(typeof msg === 'string' ? msg : JSON.stringify(msg), 'err');
+        showJson(err);
+        postToNative({ type: 'error', message: String(msg) });
+      } finally {
+        btnToken.disabled = false;
+        btnPay.disabled = false;
+      }
+    });
+
+    // --- Tokenize then POST /api/pay ---
+    btnPay.addEventListener('click', async () => {
+      btnToken.disabled = true;
+      btnPay.disabled = true;
+      setStatus('Tokenizing, then charging…', 'info');
+      try {
+        const token = await createToken();
+        const res = await fetch('/api/pay', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            transientToken: token,
+            totalAmount: amountEl.value.trim() || '1.00',
+            currency: 'USD',
+          }),
+        });
+        const out = await res.json();
+        if (!out.ok) {
+          setStatus('Payment failed.', 'err');
+          showJson(out);
+          postToNative({ type: 'payment_error', body: out });
+          return;
+        }
+        const id = out.response && out.response.id;
+        const st = out.response && out.response.status;
+        setStatus('Payment ok' + (st ? ': ' + st : '') + (id ? '\n' + id : ''), 'ok');
+        showJson(out.response);
+        postToNative({
+          type: 'payment_ok',
+          paymentId: id,
+          status: st,
+          response: out.response,
+        });
+      } catch (err) {
+        const msg = err && err.message ? err.message : String(err);
+        setStatus(msg, 'err');
+        showJson(err);
+        postToNative({ type: 'error', message: msg });
+      } finally {
+        btnToken.disabled = false;
+        btnPay.disabled = false;
+      }
+    });
+
+    init();
+  </script>
+</body>
+</html>
